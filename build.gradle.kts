@@ -59,7 +59,7 @@ dependencies {
     testRuntimeOnly("io.github.classgraph:classgraph:5.0.0")
     testRuntimeOnly("org.hibernate.orm:hibernate-core:7.4.17.Final")
     testImplementation(kotlin("test-junit5"))
-    testImplementation("org.junit.jupiter:junit-jupiter:5.14.1")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.1")
 }
 
