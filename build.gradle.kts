@@ -1,7 +1,7 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
 }
 
 val pluginName = providers.gradleProperty("pluginName").get()
