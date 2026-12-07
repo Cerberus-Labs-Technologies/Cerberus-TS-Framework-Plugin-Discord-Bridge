@@ -60,7 +60,7 @@ dependencies {
     testRuntimeOnly("org.hibernate.orm:hibernate-core:7.4.17.Final")
     testImplementation(kotlin("test-junit5"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.14.1")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.1")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
 }
 
 tasks.processResources {
