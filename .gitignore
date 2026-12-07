@@ -7,3 +7,8 @@ out/
 .DS_Store
 libs/
 *.log
+
+work/
+discord-token.txt
+ts-*-password.txt
+identity.ini

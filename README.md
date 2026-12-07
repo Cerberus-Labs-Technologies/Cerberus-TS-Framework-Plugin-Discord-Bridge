@@ -1,160 +1,109 @@
-# Cerberus TS · Plugin Template
+# Cerberus Discord ↔ TeamSpeak Voice Bridge
 
-Ein startfertiges **Kotlin/JVM-Plugin** für [Cerberus TS](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework) von **Cerberus Labs**. Aufbau und Syntax orientieren sich an Paper: `JavaPlugin`, `plugin.yml`, Commands, Listener und `config.yml`. Die API stammt aus `labs.cerberus.ts`; Minecraft-/Bukkit-Plugins sind nicht binärkompatibel.
+Ein Cerberus-Plugin mit einem Discord-Bot und einem **separaten echten TeamSpeak-Client**. Teilnehmer der beiden konfigurierten Sprachkanäle hören einander. Das Plugin nutzt die vorhandene `VoiceService`-/`ts3j`-API des Frameworks; die Query-Verbindung transportiert keinen Ton.
 
-[**Eigenes Projekt aus der Vorlage erstellen**](https://github.com/new?template_name=Cerberus-TS-Framework-Plugin-Template&template_owner=Cerberus-Labs-Technologies)
+**Stand 7. Dezember 2026:** Implementierung und lokale Tests sind vorhanden. Ein echter Hörtest mit Discord-DAVE und TS3/TS6 ist noch offen, weil Discord-Bot-Zugang, Testkanäle und Testfreigabe fehlen. Die Prüfung im Browser verwendet ausdrücklich simulierte Voice-Endpunkte. Keine erfolgreiche Live-Validierung wird behauptet.
 
-## In wenigen Schritten zum Plugin
+## Bauen und installieren
 
-1. **Use this template → Create a new repository** wählen und das eigene Repository klonen.
-2. **JDK 21** installieren. Das Projekt als Gradle-Projekt öffnen, beispielsweise in IntelliJ IDEA.
-3. Plugin-Name, Version und Paket wie unten beschrieben anpassen.
-4. Bauen:
+Voraussetzungen: JDK 21, Netzwerk für den ersten Gradle-Build, aktuelles [Cerberus TS Framework](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework) mit `ts3j`-Voice-Provider und Webinterface. Die Compile-only-API ist unveränderlich auf `2.0.0-6be3006` festgelegt. Die verwendeten Methoden sind auch am geprüften Framework-Commit `fe7a50c72dbf287b692913acd5f23211cc4da53e` vorhanden. Keine Framework-Änderung erforderlich.
 
-   ```sh
-   ./gradlew build
-   ```
+```sh
+./gradlew clean build verifyIdeSources --console=plain --no-daemon
+```
 
-   Unter Windows:
+Windows: `gradlew.bat` verwenden. Ergebnis: `build/libs/discord-bridge-1.0.0.jar`.
 
-   ```powershell
-   .\gradlew.bat build
-   ```
+Die JAR enthält JDA, DAVE und deren private Laufzeitabhängigkeiten. Framework, Kotlin, Jackson, SLF4J und Concentus stellt Cerberus bereit. Unterstützte mitgelieferte DAVE-Natives: Linux glibc x86_64/aarch64, macOS Universal, Windows x86_64. Lokal geprüft wurde macOS arm64; die anderen Plattformen müssen auf dem jeweiligen Zielsystem geprüft werden. Linux x86_64 benötigt mindestens glibc 2.28, Linux aarch64 glibc 2.35. Alpine/musl wird von diesem Paket nicht unterstützt. Kein FFmpeg, Lavalink oder Node.js für den Plugin-Betrieb nötig.
 
-5. `build/libs/example-plugin-1.0.0.jar` im Cerberus-Webinterface unter **Plugins → Plugin hinzufügen** auswählen. **Nach dem Upload direkt aktivieren** aktiviert lassen und **Hochladen & aktivieren** wählen. Die Plugin-Verwaltung benötigt den aktuellen Framework-Stand mit Unterstützung für direkte Aktivierung.
+Im Framework-Webinterface **Plugins → Plugin hinzufügen** öffnen, JAR hochladen und aktivieren. Danach die Plugin-Seite **Discord-Sprachbrücke** öffnen. Standardmäßig wird **keine Voice-Verbindung** aufgebaut. Ein produktiver Framework-Neustart ist für Upload/Aktivierung über die vorhandene Plugin-Verwaltung nicht erforderlich.
 
-Das Template benötigt zum Bauen weder einen TeamSpeak-Server noch dessen Zugangsdaten. Die benötigte Compile-only-API wird öffentlich heruntergeladen; ein Framework-Checkout, Node.js, npm und GitHub-Tokens sind nicht erforderlich. Beim ersten Build werden Gradle und die Build-Abhängigkeiten geladen.
+## Discord-App und IDs
 
-## Was ist enthalten?
+1. Im [Discord Developer Portal](https://discord.com/developers/applications) eine Application erstellen und unter **Bot** einen Bot anlegen bzw. **Reset Token** verwenden. Der angezeigte **Bot-Token** ist das benötigte Secret; weder Client Secret noch Public Key verwenden.
+2. Unter **OAuth2 → URL Generator** den Scope `bot` und die Rechte **View Channels**, **Connect**, **Speak** auswählen. Das entspricht dem Permissions-Wert `3146752`. Den erzeugten Link selbst öffnen und den Bot dem gewünschten Server hinzufügen. Keine Administratorrechte nötig.
+3. In den Channel-Overrides sicherstellen, dass der Bot diese drei Rechte auch im Zielchannel hat. Der Channel muss Platz haben und ein normaler Sprachkanal sein; Stage-Kanäle sind nicht unterstützt. Keine privilegierten Intents und kein Message Content Intent nötig; der Code verwendet `GUILD_VOICE_STATES` und sendet keine Chatnachrichten.
+4. In Discord **Einstellungen → Erweitert → Entwicklermodus** aktivieren; je nach Client steht der Punkt unter „Entwickler“. Rechtsklick auf das Serversymbol → **Server-ID kopieren**: das ist `guildId`. Rechtsklick auf den **Sprachkanal** → **Kanal-ID kopieren**: das ist `discordChannelId`. Die Application-ID ist keine Guild-ID.
+5. Beide IDs in der Plugin-Seite eintragen. Den Token über eine der unten beschriebenen sicheren Möglichkeiten setzen.
+
+Offizielle Anleitung zum Kopieren der IDs: [Discord-Hilfe](https://support.discord.com/hc/de/articles/206346498-Wo-kann-ich-meine-Benutzer-Server-Nachrichten-ID-finden).
+
+Discord erfordert seit März 2026 DAVE für normale Voice-Calls. Eine alte Voice-Library ohne DAVE reicht nicht. Hier werden **JDA 6.7.0** und **libdave-jvm JNI `181fdecfa`** mit `LDJDADaveSessionFactory` eingesetzt. JDA übernimmt Voice-Gateway, Transportverschlüsselung, MLS-Übergänge und DAVE-Ver-/Entschlüsselung; danach verarbeitet die Brücke die entschlüsselten Opus-Frames. Keine unverschlüsselte Ausweichimplementierung.
+
+## TeamSpeak einrichten
+
+- TS-Host und **Voice-/UDP-Port** eintragen, beispielsweise 9987. Nicht den Query- oder Webinterface-Port eintragen. Bei SRV-Adressen den tatsächlich erreichbaren Host/Port verwenden.
+- Einen eigenen Testchannel mit **Opus Voice** oder **Opus Music** auswählen. Speex/CELT werden vom Framework-Opus-Empfang nicht an die Brücke geliefert.
+- Die numerische Channel-ID eintragen. Für den vom Framework per Query verwalteten Server bietet das Eingabefeld Channel-Vorschläge. Bei einem anderen TS-Server dessen Channel-ID verwenden. Der genaue Channelname genügt, um die ID im Framework zuzuordnen.
+- Optional Server- und Channelpasswort hinterlegen. Der Framework-Provider führt das TeamSpeak-Passworthashing aus; Klartextpasswort in der Secret-Datei verwenden.
+- Der Bot braucht die Berechtigung, den Channel zu betreten und dort zu sprechen. Channel-Talk-Power, Slots und gegebenenfalls Identitätssicherheitsstufe beachten. Die eigene Identität liegt persistent in `identity.ini` im Plugin-Datenverzeichnis. Nach dem ersten Login kann dieser Identität eine passende TS-Gruppe gegeben werden; keine fremden Musikbot-Identitäten übernehmen.
+
+Der aktuelle `Ts3jVoiceProvider` nutzt den normalen UDP-Client samt TS5/TS6-Lizenz-Handshake und dessen AEAD-Erweiterung. Er liefert `OPUS_VOICE`/`OPUS_MUSIC` über `onOpus` und sendet 20-ms-Stereo-Opus über `sendOpus`. Der öffentliche Voice-Provider am geprüften Framework-HEAD und die lokale Implementierung sind identisch. Dies ist eine Prüfung des Codes und ersetzt keinen Test gegen die konkrete TS3-/TS6-Serverversion.
+
+## Konfiguration und Secrets
+
+Alle Dateien liegen relativ zum Framework-Arbeitsverzeichnis in:
 
 ```text
-src/main/kotlin/labs/cerberus/plugins/example/
-├── ExamplePlugin.kt                 # Lebenszyklus und Registrierung
-├── command/GreetingCommand.kt       # !example [Name], Alias !ex
-├── listener/ConnectionListener.kt   # Bot- und Verbindungsstatus
-├── listener/ClientListener.kt       # Join, Quit, Move, Gruppen
-├── listener/ChannelListener.kt      # Channels und Serveränderungen
-└── web/ExampleController.kt         # Geschützte Plugin-API
-src/main/resources/
-├── plugin.yml                      # Wird beim Build mit Metadaten gefüllt
-├── config.yml                      # Default-Konfiguration
-└── web/                            # Optionale Webinterface-Seite
-src/test/kotlin/                    # Command- und JAR-Paketprüfungen
+data/plugins/discord-bridge/
+├── bridge.properties          # Ziele, Nickname, Lautstärken, autoConnect
+├── discord-token.txt          # nur Bot-Token
+├── ts-server-password.txt     # optional
+├── ts-channel-password.txt    # optional
+└── identity.ini               # private TS-Identität, vom Framework erzeugt
 ```
 
-- `!example` begrüßt den Absender mit dessen Namen.
-- `!ex "Kotlin Welt"` verwendet den angegebenen Namen; Anführungszeichen verarbeitet das Framework.
-- `!example-reload` lädt die Konfiguration neu. Dafür ist das **Framework-Recht** `exampleplugin.reload` nötig; die lokale Bot-Konsole kann den Befehl ebenfalls verwenden. Ein TeamSpeak-Serveradmin erhält Framework-Rechte nicht automatisch. Siehe [Rechte und Befehle](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework/blob/main/docs/plugins.md).
-- Die Seite **Beispiel-Plugin** zeigt Name, Version und Konfiguration. Ihre API liegt automatisch unter `/api/plugins/<plugin-id>/status` und erfordert einen passenden GET-Bearer-Token. Der Webinterface-Host stellt dem Plugin den Token zur Verfügung; keinen eigenen Token in JavaScript hinterlegen.
-- Ein optionales Scheduler-Beispiel kann mit `heartbeat.enabled: true` in `config.yml` aktiviert werden. Es schreibt alle 30 Sekunden einen Logeintrag.
+**Den Token nicht in den Chat, Git, Startparameter oder Konsolenbefehle kopieren.** Auf dem Zielsystem die Datei `data/plugins/discord-bridge/discord-token.txt` über einen vertrauenswürdigen Editor/Secret-Upload anlegen, ausschließlich den Token eintragen und Dateirechte auf `0600` setzen. Das Verzeichnis gehört dem Framework-Benutzer und erhält unter POSIX `0700`. Der Token wird beim nächsten Verbindungsaufbau gelesen; kein Neustart erforderlich. Bei lokalem Test wäre der entsprechende Pfad unter dem Arbeitsverzeichnis des lokalen Framework-Testprozesses zu verwenden, nicht unter dem Plugin-Quellcode.
 
-Die Web-Seite ist optional. Ohne aktiviertes Framework-Webinterface laufen Commands und Listener trotzdem. Zum Entfernen des Web-Beispiels den entsprechenden Registrierungsblock, das Paket `web` und die Web-Ressourcen entfernen; anschließend die Paketprüfungen entsprechend anpassen.
+Alternativ bietet die Plugin-Seite unter **Zugangsdaten setzen** schreibgeschützte Rückgabesemantik: eingegebene Secrets werden übertragen und die Felder anschließend geleert. Dies nur über HTTPS bzw. einen lokalen SSH-Tunnel verwenden. Ein unverschlüsseltes öffentliches `http://...`-Webinterface eignet sich nicht für die Eingabe von Secrets. Die Pelikan-Panel-URL und der separate Framework-Web-Port sind unterschiedliche Dienste.
 
-## TeamSpeak-Events verwenden
+GET `/settings` liefert lediglich `secrets.DISCORD`, `secrets.TS_SERVER`, `secrets.TS_CHANNEL` als Booleans. Kein Token, Passwort oder Identitätsschlüssel wird ausgeliefert. Dateien werden mit temporärer Datei und atomarem Austausch geschrieben; Secret-Symlinks werden abgewiesen. Secrets liegen mit restriktiven Dateirechten im Klartext auf dem Server, also Datenträger und Sicherungen entsprechend schützen. Windows: zusätzlich die Dateisystem-ACL auf den Dienstbenutzer beschränken.
 
-Die Vorlage registriert Client-, Channel- und Verbindungs-Listener in `onEnable()`. Alle Registrierungen werden beim Deaktivieren entfernt und bei erneuter Aktivierung neu angelegt.
+Lautstärke pro Richtung: 0–200 %, Standard 100 %. 0 % schaltet die Richtung stumm. Gain-Änderungen können während der Verbindung gespeichert werden. Ziele und Zugangsdaten lassen sich erst nach **Trennen** ändern. **Automatisch verbinden** gilt beim nächsten Aktivieren/Starten des Plugins. **Trennen** beendet sofort den laufenden Versuch oder die aktive Brücke; ein gespeichertes `autoConnect=true` gilt weiterhin beim nächsten Plugin-Start.
 
-```kotlin
-@EventHandler
-fun onJoin(event: ClientJoinEvent) {
-    if (!event.client.isQueryClient) {
-        event.server.privateMessage(event.clientId, "Hallo ${event.client.nickname}!")
-    }
-}
-```
+## Pelikan-Betrieb
 
-Die enthaltenen Listener protokollieren Änderungen, ohne selbst Channels, Gruppen oder Clients zu verändern. Weitere Events umfassen Kick/Ban, Textnachrichten, Channel-Edit/Move/Delete und Serveränderungen. Die [Event-Dokumentation](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework/blob/main/docs/events.md) beschreibt alle Typen und ihre Grenzen.
+1. Die bestehende Framework-Instanz unverändert weiterbetreiben. Die Plugin-JAR über deren Plugin-Verwaltung hochladen und zunächst mit deaktiviertem Auto-Connect konfigurieren. Musikbots und Spiele werden vom Plugin nicht gesteuert.
+2. Das gesamte `data/plugins/discord-bridge/` auf dem persistenten Server-Volume belassen. Container-Neuerstellung und Plugin-Updates müssen dieses Verzeichnis erhalten. Beim Update das Plugin zuerst trennen/deaktivieren, JAR ersetzen und wieder aktivieren. Bei `autoConnect=true` verbindet die Aktivierung erneut.
+3. Ein Java-21-Image mit glibc verwenden. Für die nativen DAVE-Bibliotheken muss das temporäre JVM-Verzeichnis beschreibbar sein und das Laden von Shared Libraries erlauben. Bei `DAVE_NATIVE_UNAVAILABLE` Plattform, glibc, Dateirechte und Mount-Optionen prüfen.
+4. Ausgehend HTTPS/WSS zu Discord und Discord-Voice-UDP sowie UDP zum TS-Voice-Port erlauben; DNS muss funktionieren. Discord wählt die Voice-Endpunkte dynamisch. Keine zusätzliche öffentliche HTTP-Allocation für dieses Plugin und kein eingehender fester Discord-UDP-Port nötig; der vorhandene NAT-/Firewall-Rückkanal muss Antworten zulassen.
+5. Die Framework-Weboberfläche mit dem bestehenden Authentifizierungsverfahren öffnen. Deren kurzlebiger Bearer-Token ist **kein Discord-Bot-Token**. Den vorhandenen `web-token`-Konsolenbefehl nur zur Framework-Anmeldung nutzen. Keine Token in URLs oder Logs schreiben.
+6. Nach freigegebenem Hörtest **Verbinden** wählen und den Status beobachten. Das Plugin verbindet genau einen eigenen TS-Client zusätzlich zu den bisherigen Clients. Dafür ausreichende Slots reservieren.
 
-Nickname-/Away-/Mute- und Gruppenänderungen liefert ServerQuery nicht vollständig als Push-Events. Dafür im **Framework**, nicht in der Plugin-Konfiguration, optional `events.poll.interval.ms=5000` setzen oder `CERBERUS_EVENTS_POLL_INTERVAL_MS=5000` verwenden und den Bot neu starten. Solche Events tragen `source == EventSource.OBSERVATION` und keinen erfundenen Verursacher. Der erste Snapshot erzeugt keine Änderungen. Schnelle Änderungen zwischen Abfragen können unbemerkt bleiben.
+## Audio, Latenz und Wiederverbindung
 
-Bei Quit/Move kann `event.client` unbekannt sein; dann `clientId` verwenden. Ein fehlendes `fromChannelId`, `reasonId` oder `invoker` bleibt null. Snapshots niemals zur Autorisierung wiederverwendeter Online-IDs benutzen; dafür aktuelle Serverdaten abfragen. Native TeamSpeak-Events sind bereits eingetreten und können nicht abgebrochen werden.
+- Pro Richtung eine eigene Pipeline: Netzwerk-Callback → begrenzte Opus-Warteschlange → separater Decoder je Sprecher → PCM-Summe mit Sättigung/Gain → eigener Stereo-Opus-Encoder → gegenüberliegender Kanal.
+- 48 kHz, 16-Bit-PCM intern, 20-ms-Ausgangsframes, 96 kbit/s Stereo. Auch mono sowie variable Opus-Paketdauer bis 120 ms werden auf diese Ausgabe normalisiert.
+- Maximal 128 eingehende Pakete und 64 gleichzeitige Decoder pro Richtung; pro Sprecher maximal 120 ms PCM-Puffer. Pakete älter als 160 ms werden verworfen. Discord-Ausgang maximal drei Pakete, Ablauf nach 100 ms; überfüllte Framework-TS-Ausgangspuffer werden geleert. Überholte Scheduler-Aufrufe werden übersprungen, statt Sprachpakete stoßweise nachzusenden.
+- Diese Werte begrenzen die lokale Pufferung. Die tatsächliche Ende-zu-Ende-Latenz einschließlich Discord, TeamSpeak und Netzwerk ist noch zu messen. Es gibt keine zugesicherte Millisekundenangabe und keine anspruchsvolle Paketverlustkorrektur. UDP-Verlust/Umordnung kann hörbare Lücken verursachen; späte/duplizierte Discord-RTP-Sequenzen werden verworfen.
+- Eigenpakete werden anhand der TS-Client-ID bzw. Discord-Bot-ID vor dem Decoder verworfen. Es gibt keinen Softwarepfad vom Ausgang zurück zum eigenen Eingang. Akustische Rückkopplung über offene Lautsprecher und Schleifen durch zusätzliche fremde Bridges erfordern Headsets bzw. eine passende Kanalstruktur. Je Kanalpaar nur eine Brücke betreiben.
+- Bei Transportverlust werden beide Verbindungen geschlossen und nach 2/4/8/16/32/60 Sekunden neu aufgebaut. Kicks oder verlorene Discord-Rechte halten die Brücke an. Ein neuer Versuch ist über **Verbinden** möglich. Disable/Unload beendet Worker, Listener, TS-Socket und JDA/DAVE-Sessions. Die anderen Framework-Bots bleiben unabhängig.
+- Status „Verbunden“ bedeutet, dass die beiden Transportverbindungen stehen; es ist kein Nachweis hörbarer Sprache. Die Paket-Zähler zeigen angenommene Eingänge und erzeugte/weitergereichte Ausgänge, keine Empfangsbestätigung der Teilnehmer. Es werden keine Audiodateien gespeichert.
 
-## Eigenes Plugin benennen
+## Web-API
 
-In `gradle.properties`:
+Alle Pfade unter `/api/plugins/discord-bridge`; die vorhandenen Framework-Bearer-/Session-Scopes gelten je Methode und Pfad.
 
-```properties
-pluginName=mein-plugin
-pluginGroup=de.meinteam.plugins
-pluginVersion=1.0.0
-pluginMainClass=de.meinteam.plugins.MeinPlugin
-```
+| Methode | Pfad | Inhalt |
+| --- | --- | --- |
+| GET | `/status` | Zustand, letzter stabiler Fehlercode, Retry-Zeit, Audiozähler |
+| GET | `/settings` | Konfiguration plus Secret-vorhanden-Booleans |
+| PUT | `/settings` | `BridgeSettings` als JSON; Ziele nur getrennt änderbar |
+| GET | `/channels` | Channel-ID/Name des Framework-TS-Servers, falls Query verbunden |
+| POST | `/secrets` | Optionale `discordToken`, `tsServerPassword`, `tsChannelPassword` |
+| POST | `/connect` | Verbindungsaufbau asynchron starten |
+| POST | `/disconnect` | Aufbau/Verbindung und Reconnect beenden |
 
-Danach:
+Bei `/secrets` bedeutet fehlend/`null`: unverändert; `""`: Secret leeren. Die Oberfläche lässt leere Felder unverändert; zum expliziten Löschen die Datei leeren oder die authentifizierte API verwenden. Zugangsdatenänderungen nur im getrennten Zustand. Ungültige Eingaben liefern 400, ein unpassender Zustand 409. Fehler enthalten keine rohen Exceptions oder Zugangsdaten. Ein Lesetoken erhält keine Schreibrechte.
 
-1. Paket und Hauptklasse in `src/main/kotlin` umbenennen und Imports anpassen. `pluginMainClass` muss auf die tatsächlich kompilierte Klasse zeigen.
-2. In `settings.gradle.kts` den Projektnamen ändern.
-3. In `src/main/resources/plugin.yml` Autor, Beschreibung, Commands, Aliase und Permissions anpassen. `name`, `version` und `main` werden aus den Gradle-Eigenschaften eingefügt.
-4. Bei geänderten Command-Namen die Registrierungen in `onEnable()`, Tests und Hinweise der Beispiel-Webseite anpassen.
-5. `./gradlew clean build` ausführen. Der JAR-Dateiname ergibt sich automatisch aus Plugin-Name und Version.
+## Validierung und offener Hörtest
 
-Der Plugin-Name ist zugleich seine ID und sein Konfigurationsverzeichnis. Er muss mit einem Kleinbuchstaben beginnen; danach sind Kleinbuchstaben, Ziffern, Punkt, Unterstrich und Bindestrich erlaubt. Ein später geänderter Name wird als anderes Plugin behandelt.
+Siehe [Validierungsbericht](docs/validation.md). Ein lokaler Browser-Testserver mit Fake-Voice-Endpunkten lässt sich mit `./gradlew uiFixture` auf `127.0.0.1:28766` starten; **dies ist keine echte Voice-Verbindung**. Beenden mit Ctrl+C.
 
-## Konfiguration und Lebenszyklus
+Für die Live-Abnahme benötigt werden: Bot-Token als Secret-Datei, Discord-Guild-ID, Discord-Voice-Channel-ID, TS-Testchannel und ausdrückliche Freigabe für genau diese Testverbindung. Dann mindestens prüfen: jede Richtung einzeln, gleichzeitig mehrere Sprecher, Stummschalten/Gain, Headsets/Echo, Paketverlust und Reconnect, Entfernen der Discord-Rechte, Stop während Aufbau und Plugin-Deaktivierung. TS3 und TS6 getrennt prüfen. Keine laufenden Partien oder produktiven Bots dafür unterbrechen.
 
-`saveDefaultConfig()` legt die gebündelte `config.yml` einmalig unter `data/plugins/<plugin-id>/config.yml` an. Vorhandene Betreiberwerte bleiben erhalten. Das Beispiel liest den Begrüßungstext bei jeder Befehlsausführung, sodass `reloadConfig()` sofort wirkt.
+Primärquellen: [Discord Voice/DAVE](https://docs.discord.com/developers/topics/voice-connections), [JDA 6.7.0](https://github.com/discord-jda/JDA/releases/tag/v6.7.0), [libdave-jvm](https://github.com/KyokoBot/libdave-jvm), [Framework-Voice-API](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework/blob/fe7a50c72dbf287b692913acd5f23211cc4da53e/src/main/kotlin/labs/cerberus/ts/voice/VoiceProvider.kt).
 
-```yaml
-greeting: 'Hallo {name}!'
-heartbeat:
-  enabled: false
-```
+## Lizenzen
 
-- Initialisierung und Registrierungen gehören in `onEnable()`; im Konstruktor noch keine Framework-Dienste verwenden.
-- Bei direkter Aktivierung erstellt Cerberus eine neue Plugin-Instanz und ruft `onLoad()` und `onEnable()` auf.
-- Beim Deaktivieren läuft `onDisable()`. Framework-Commands, Listener, Tasks und Web-Registrierungen werden automatisch entfernt.
-- Eigene Executor, Sockets oder andere Ressourcen über `own(AutoCloseable)` zuordnen oder in `onDisable()` schließen. Eigene Threads müssen ihren Abbruch unterstützen.
-- `onDisable()` kann auch nach einer teilweise fehlgeschlagenen Initialisierung aufgerufen werden.
-- Plugin-Daten bleiben beim Löschen der JAR-Datei erhalten. Für Updates das alte Plugin im Webinterface löschen und das neue JAR hochladen.
-- Harte Abhängigkeiten mit `depend`, optionale Reihenfolge beim Start mit `softdepend` bzw. `loadbefore` in `plugin.yml` deklarieren. Harte Abhängigkeiten müssen vor direkter Aktivierung aktiv sein.
-
-Details: [Plugin-API und Lebenszyklus](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework/blob/main/docs/plugins.md), [Webinterface-Erweiterungen](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework/blob/main/docs/web.md).
-
-## API-Version und Abhängigkeiten
-
-Die Vorlage verwendet den festen Snapshot **`2.0.0-6be3006`**, passend zu Framework-Commit **`6be3006`**, API **2.0** und JDK **21**:
-
-Die neuen Event-Listener benötigen einen Framework-Build ab diesem Commit. Das Framework vor dem Upload des Plugins entsprechend aktualisieren.
-
-[API-Snapshot und Prüfsummen](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework/releases/tag/api-2.0.0-6be3006)
-
-Gradle bezieht das API-JAR über ein auf genau dieses Modul beschränktes Ivy-Repository aus den öffentlichen GitHub-Releases. `gradle/verification-metadata.xml` prüft SHA-256-Hashes der Abhängigkeiten; der Wrapper prüft zusätzlich seinen Gradle-Download. API-Quellen stehen für die IDE ebenfalls bereit. Es wird kein veränderlicher `main`-/`latest`-Stand eingebunden.
-
-Die API ist **compile-only**: Das Plugin-JAR enthält weder Framework-Klassen noch Kotlin-Laufzeit oder JUnit. Cerberus stellt diese Framework-/Kotlin-Klassen bereit. Zusätzliche eigene Laufzeitbibliotheken bei Bedarf gezielt schattieren und deren Lizenzen berücksichtigen; nicht das Framework oder Kotlin in das Plugin einbetten.
-
-Für ein API-Update `cerberusApiVersion` auf einen tatsächlich veröffentlichten kompatiblen Snapshot setzen, dessen Prüfsummen prüfen und anschließend die Gradle-Verifikationsmetadaten aktualisieren. Änderungen an diesen Metadaten überprüfen, statt Prüfungen abzuschalten. Derselbe Ablauf gilt bei Updates der Build-/Test-Abhängigkeiten:
-
-```sh
-./gradlew --write-verification-metadata sha256 clean build verifyIdeSources
-./gradlew clean build verifyIdeSources
-```
-
-## IntelliJ und Quellcode-Downloads
-
-Das Projekt als Gradle-Projekt mit **JDK 21** importieren. Die Prüfsummendatei enthält auch die Quellen der Kotlin-/JetBrains- und Testbibliotheken, die IntelliJ zusätzlich zum normalen Build herunterlädt. `verifyIdeSources` lädt die Quellen der tatsächlich ausgewählten Compile-/Test-Abhängigkeiten und prüft sie mit denselben Regeln:
-
-```sh
-./gradlew verifyIdeSources
-```
-
-Unter Windows `.\gradlew.bat verifyIdeSources` verwenden. Danach in IntelliJ **Reload All Gradle Projects** ausführen, falls noch ein Importfehler angezeigt wird.
-
-Wurde das Plugin aus einer älteren Template-Version erstellt, die neuen Einträge aus [`gradle/verification-metadata.xml`](gradle/verification-metadata.xml) übernehmen. Bei unveränderten Abhängigkeitsversionen kann die Datei vollständig ersetzt werden. Eigene bereits geprüfte Bibliotheken und deren Einträge beibehalten. Die Metadaten werden beim Erstellen eines Repositorys aus einer Vorlage nicht nachträglich synchronisiert.
-
-Bei neuen oder aktualisierten Abhängigkeiten Quellen und Build gemeinsam prüfen und die geänderten SHA-256-Einträge kontrollieren; der Aktualisierungsbefehl steht oben. Die Prüfung muss nicht deaktiviert werden. Der Quellen-Check ist separat vom normalen Build, wird aber auf beiden CI-Systemen ausgeführt. Eigene Bibliotheken ohne veröffentlichtes Quellen-JAR können nicht mit diesem Check aufgelöst werden und müssen gegebenenfalls gezielt von der Quellen-Auswahl ausgenommen werden.
-
-## Tests und GitHub Actions
-
-```sh
-./gradlew test
-```
-
-Die Tests prüfen Absendernamen mit Sonderzeichen, Namen mit Leerzeichen, ungültige Argumente, wirksame Konfigurationsänderungen sowie die tatsächlich gebaute JAR-Datei. Fehlende Hauptklassen, unersetzte Metadaten, fehlende Ressourcen und versehentlich eingebettete Framework-/Testklassen werden erkannt. Die Tests benötigen keine Serververbindung.
-
-Der Workflow **Build plugin** baut und testet auf Linux und Windows und prüft dort zusätzlich die IDE-Quellen. Unter **Actions → Build plugin → erfolgreicher Lauf → Artifacts** das Paket `plugin-Linux` oder `plugin-Windows` herunterladen und die enthaltene `.jar` im Webinterface hochladen. Das Artifact-ZIP selbst ist kein Plugin. Beide Builds erzeugen ein JVM-Plugin für JDK 21. Actions sind auf konkrete Commits gepinnt.
-
-Die Integration mit Upload, direkter Aktivierung, Plugin-Webseite und Lebenszyklus wurde zusätzlich geprüft: [Prüfprotokoll](docs/validation.md).
-
-## Lizenz
-
-MIT · Cerberus Labs. Weitere Hinweise: [NOTICE](NOTICE).
+Plugin-Code MIT. Gebündelte Abhängigkeiten und deren Lizenztexte/Quellhinweise stehen in `NOTICE` und `META-INF/third-party/` in der JAR. Trove-Core ist LGPL 2.1; die unveränderten zugehörigen Quellen sind zusätzlich als Quellen-JAR beigefügt. Die Bridge kann mit einer aus diesen Quellen modifizierten Trove-Version neu gebaut werden; die Builddatei und Verifikations-/Lockdateien dürfen dafür angepasst werden. Das Paket wird nicht signiert und enthält keine technische Sperre für den Austausch der Bibliothek.

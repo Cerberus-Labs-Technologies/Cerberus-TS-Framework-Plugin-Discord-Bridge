@@ -1,17 +1,62 @@
-# Template-Prüfung
+# Validierung — Discord-TeamSpeak-Sprachbrücke
 
-Geprüft am 30. November 2026 gegen Cerberus TS `6be3006` (API 2.0), JDK 21.
+Stand: 7. Dezember 2026. Plattform: macOS arm64, JDK 21, Kotlin 2.4.21, Gradle 9.9.2.
 
-- Eigenständiger Build mit `./gradlew clean build` und aktiver SHA-256-Abhängigkeitsprüfung: sechs JUnit-Tests erfolgreich. Kein Framework-Checkout und keine TeamSpeak-Zugangsdaten nötig.
-- Das gebaute JAR wurde im echten Framework-Webinterface hochgeladen und ohne Neustart aktiviert. Die lokale Testinstanz verwendet einen simulierten TeamSpeak-Query-Server und greift auf keinen produktiven Server zu.
-- Plugin-API mit Token zugänglich, ohne Token gesperrt; ein Lesetoken kann das Plugin nicht deaktivieren.
-- Eigene Plugin-Seite mit tatsächlichen API-Daten; geprüft bei 1440, 768, 390 und 320 Pixel Breite. Keine Browserfehler.
-- Konsolenbefehle: `example` → `Hallo CONSOLE!`, `ex "Kotlin Welt"` → `Hallo Kotlin Welt!`, ungültige Argumente → Usage.
-- Betreiber-Konfiguration geändert, `example-reload` ausgeführt, danach `example Cerberus` → `Willkommen Cerberus.`.
-- Deaktivierung entfernt API und Navigation. Erneute Aktivierung stellt beides wieder her und erhält die Betreiber-Konfiguration. Löschen entfernt das Plugin, erhält aber sein Datenverzeichnis.
+## Ergebnis
 
-Die elf Browserprüfungen sind in [integration-validation.json](integration-validation.json) festgehalten. Die wiederholbaren Command-/Paketprüfungen liegen unter `src/test/kotlin`; die Browserprüfung nutzt das separate lokale Test-Harness des Frameworks. Der GitHub-Workflow führt die eigenständigen Builds zusätzlich auf Linux und Windows aus.
+**22 automatisierte Tests bestanden, keine Fehler, keine übersprungenen Tests im lokalen Lauf.** Vollständiger Build einschließlich `verifyIdeSources` bestanden. Für neue Abhängigkeiten wurden SHA-256-Prüfsummen und Gradle-Abhängigkeitslocks gespeichert; der abschließende Build erfolgt mit normaler strikter Verifikation.
 
-Nach dem Update auf API `2.0.0-6be3006` erneut gebaut und über das Webinterface geladen: alle sechs Tests und elf Browserprüfungen erfolgreich. Zusätzlich im isolierten Harness ein `ClientJoinEvent` veröffentlicht: der neue Template-Listener protokolliert den Beitritt; nach dem Löschen reagiert er nicht mehr. Die echte Zuordnung vom Query-Datenstrom zu den typisierten Events prüft der Framework-Test `TeamSpeakEventsTest`.
+```sh
+./gradlew clean build verifyIdeSources --console=plain --no-daemon
+```
 
-Nach dem IntelliJ-Quellenfehler zusätzlich `./gradlew clean build verifyIdeSources` mit aktiver Prüfsummenprüfung ausgeführt: sechs Tests erfolgreich und Quellen-JARs für 14 ausgewählte Abhängigkeiten geprüft. 13 fehlende Quellen-Prüfsummen ergänzt; bestehende Einträge unverändert. Der Quellen-Check ist in beiden CI-Builds (Linux und Windows) enthalten.
+Die GitHub-Workflowdatei führt denselben Build unter Linux und Windows aus. In dieser Arbeit wurde kein GitHub-Actions-Lauf ausgelöst; Linux/Windows sind dadurch noch nicht validiert.
+
+## Automatisiert geprüft
+
+- **Audio, 9 Tests:** echte Concentus-Opus-Encoding-/Decoding-Aufrufe; beide Richtungen mit Fake-Netzwerkendpunkten; zusätzliche Frequenzprüfung gegen vertauschte oder vermischte Richtungen; mehrere gleichzeitige Sprecher mit separatem Decoderzustand; Gain/Clipping; eigener TS-Client und eigener Discord-User werden verworfen; Stummschalten; alter Ton wird verworfen; begrenzte Eingangs-/Ausgangspuffer; überfüllter TS-Ausgang wird geleert; Discord-RTP-Duplikate, späte Pakete und Sequenzüberlauf; 40-ms-Mono-Opus wird als zwei 20-ms-Stereo-Frames verarbeitet; ungültige Pakete; getrennte Verbindungen leeren Audiopuffer.
+- **Lifecycle/Dateien, 9 Tests:** standardmäßig keine Verbindung; Ziele und Secrets persistieren getrennt; POSIX-Secretrechte `0600`; Symlinks werden abgewiesen; Connect/Stop/Reconnect/Close; Backoff nach temporären Fehlern; Ende bei terminalem Fehler; Stop während laufendem Aufbau ohne späteren falschen „Verbunden“-Status; Lautstärke live änderbar, Verbindungsziele und Secrets erst getrennt; fehlerhafte Eingaben ersetzen keine gespeicherten Werte; fehlender Voice-Provider meldet Fehler und lässt sich später erneut versuchen.
+- **Web/Packaging, 3 Tests:** echter lokaler HTTP-Server mit produktiven Controller- und Auth-Klassen; unautorisierte Anfragen und Schreibanfragen mit Lesetoken werden abgewiesen; JSON-Validierung; Konfiguration gespeichert; Secrets nur als Vorhanden-Booleans gelesen; kein Roh-Secret in Leseantworten; Connect/Stop-API; Routenentfernung. Tatsächliche Plugin-JAR über den Framework-PluginManager aktivieren, deaktivieren und erneut aktivieren; Web-Assets werden registriert/entfernt, ohne Voice-Verbindung. JDA und Linux-Natives in der JAR, keine Framework-/Kotlin-/SLF4J-Klassen oder Secret-Dateien.
+- **Native DAVE, 1 Test:** tatsächlich geladene JNI-Bibliothek auf macOS arm64; unterstützte Protokollversion ≥ 1; echte MLS-Session initialisiert und nichtleeres Key-Package erzeugt; JNI-Media-Aufruf im ausdrücklich aktivierten Passthrough-Testmodus; Handles geschlossen. Der Passthrough-Modus existiert nur im Test, der produktive JDA-Pfad konfiguriert DAVE und setzt diesen Modus nicht selbst.
+
+Der DAVE-Test bestätigt native Ladbarkeit und JNI-Aufrufe. Er prüft **keinen Discord-MLS-Gruppenhandshake**, keine Gruppenwechsel im echten Call und keine Entschlüsselung realer Teilnehmer.
+
+## Browserprüfung
+
+Im Codex-Browser gegen `./gradlew uiFixture`, ausschließlich Loopback `127.0.0.1:28766`, echte Bridge-Web-API, Fake-Voice-Transporte:
+
+- Guild-ID geändert, gespeichert, Seite neu geladen: Wert blieb erhalten.
+- Verbinden: Status wechselte von „Verbindung wird aufgebaut“ auf „Verbunden“; Zielfelder wurden gesperrt.
+- Lautstärke während der Testverbindung geändert und gespeichert: erfolgreich.
+- Trennen: Status „Getrennt“, Zielfelder wieder bearbeitbar.
+- Desktop- und 390-px-Smartphone-Darstellung visuell geprüft; kein horizontaler Überlauf.
+- Keine Browser-Warnungen oder -Fehler im geprüften Ablauf.
+
+Ein vorangegangener Versuch mit externem Playwright scheiterte am nicht installierten Chromium. Die erfolgreiche Browserprüfung wurde anschließend mit dem vorhandenen Codex-Browser durchgeführt. Der Testserver wurde danach beendet.
+
+## Repository- und Protokollprüfung
+
+- Zielrepository: Initialcommit `bc17d1b`, zuvor nur Plugin-Template, keine lokalen Änderungen beim Klonen.
+- Template-HEAD bei Prüfung: `14e9ef301d9bc15cbeb00a0167bf75ca10d51d43`.
+- Framework-Remote-HEAD bei Prüfung: `fe7a50c72dbf287b692913acd5f23211cc4da53e`; lokaler sauberer Checkout: `4cd7a15`. Keine Änderungen an diesem Checkout, kein Neustart, keine Pelikan- oder produktiven Voice-Verbindungen.
+- Öffentlicher `Ts3jVoiceProvider` am geprüften Remote-Commit ist identisch mit der lokalen Fassung. Empfang: `OPUS_VOICE`/`OPUS_MUSIC` über `onOpus`, mit Client-ID; Versand: 20-ms-Opus, Queue/Mikrofon durch Framework. TS5/TS6-Lizenz-Handshake und AEAD im vorhandenen Provider. Kein ServerQuery-Audio.
+- Aktuelle [Discord-Voice-Dokumentation](https://docs.discord.com/developers/topics/voice-connections) samt DAVE-Pflicht geprüft. [JDA 6.7.0](https://github.com/discord-jda/JDA/releases/tag/v6.7.0) berücksichtigt zusätzlich die seit November 2026 relevante Channel-Obfuscation. [libdave-jvm](https://github.com/KyokoBot/libdave-jvm) bietet Java-21-kompatibles JNI; Maven-Metadaten lieferten `181fdecfa` als neuestes veröffentlichtes Adapter-Artefakt, daher genau dieses festgelegt.
+- JDA-Quellcode für `AudioReceiveHandler`, `OpusPacket` und `AudioConnection` geprüft: DAVE-Entschlüsselung erfolgt vor dem Encoded-Audio-Callback; dieser benötigt keinen JDA-PCM-Decoder. Eigene Decoder/Mixer nutzen Concentus. Kein zusätzlicher nativer UDP-Sender, der den Empfang stören könnte.
+
+## Noch offen: Live-Abnahme
+
+Es wurde keine echte Discord-/TS-Verbindung aufgebaut und kein Gespräch mitgehört oder aufgezeichnet. Benötigt werden Bot-Token als Secret-Datei, Guild-/Voice-Channel-ID, TS-Testchannel und Freigabe für diese Testverbindung. Keine Secrets im Chat bereitstellen.
+
+| Live-Prüfung | Status |
+| --- | --- |
+| Bot-Login, Guild-/Channel-Zugriff, Permissions | Offen |
+| Discord-DAVE-Handshake, Audioempfang/-versand, Sprecherbeitritt/-austritt | Offen |
+| TS3-Client-Login, Opus-Empfang/-versand | Offen |
+| TS6-Client-Login, Opus-Empfang/-versand | Offen |
+| Gleichzeitige Sprecher auf beiden Seiten, subjektive Hörqualität | Offen |
+| Gemessene Ende-zu-Ende-Latenz und längerer Lasttest | Offen |
+| Reales Netzwerkproblem, Reconnect, Rechteentzug, Kick | Offen |
+| Stop/Disable im Zielcontainer, Ressourcenfreigabe | Offen |
+| Linux amd64/arm64 bzw. tatsächliches Pelikan-Image | Offen |
+
+Die Offline-Tests ersetzen diese Prüfungen nicht. Die Implementierung ist baubar und für die gezielte Live-Abnahme vorbereitet.

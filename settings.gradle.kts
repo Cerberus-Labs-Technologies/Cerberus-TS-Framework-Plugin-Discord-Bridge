@@ -1,1 +1,1 @@
-rootProject.name = "cerberus-plugin-template"
+rootProject.name = "cerberus-discord-bridge"
