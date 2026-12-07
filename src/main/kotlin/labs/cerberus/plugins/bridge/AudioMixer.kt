@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicLong
 const val SAMPLES = 1920 // 48 kHz, stereo, 20 ms
 
 /** Callbacks only copy into bounded queues. Decoding/mixing runs on the audio worker. */
-class AudioMixer(private val self: Long, private val clock: () -> Long = System::nanoTime) {
+class AudioMixer(private val self: Long, private val heard: (Long) -> Unit = {}, private val clock: () -> Long = System::nanoTime) {
     private data class Input(val user: Long, val opus: ByteArray, val sequence: Int?, val time: Long)
     private data class Chunk(val pcm: ShortArray, var offset: Int, val time: Long)
     private class Speaker {
@@ -55,19 +55,24 @@ class AudioMixer(private val self: Long, private val clock: () -> Long = System:
         }
         val sum = IntArray(SAMPLES)
         var active = false
-        for (speaker in speakers.values) {
+        for ((id, speaker) in speakers) {
             while (speaker.chunks.firstOrNull()?.let { now - it.time > 160_000_000L } == true) {
                 val old = speaker.chunks.removeFirst(); speaker.samples -= old.pcm.size - old.offset; dropped.incrementAndGet()
             }
             var offset = 0
+            var power = 0L
             while (offset < SAMPLES && speaker.chunks.isNotEmpty()) {
                 active = true
                 val chunk = speaker.chunks.first()
                 val length = minOf(SAMPLES - offset, chunk.pcm.size - chunk.offset)
-                repeat(length) { sum[offset + it] += chunk.pcm[chunk.offset + it].toInt() }
+                repeat(length) {
+                    val sample = chunk.pcm[chunk.offset + it].toInt()
+                    sum[offset + it] += sample; power += sample.toLong() * sample
+                }
                 offset += length; chunk.offset += length; speaker.samples -= length
                 if (chunk.offset == chunk.pcm.size) speaker.chunks.removeFirst()
             }
+            if (volume > 0 && offset > 0 && power / offset * volume * volume / 10000 > 120L * 120L) heard(id)
         }
         return if (!active || volume == 0) null else ShortArray(SAMPLES) { (sum[it].toLong() * volume / 100).coerceIn(-32768, 32767).toShort() }
     }

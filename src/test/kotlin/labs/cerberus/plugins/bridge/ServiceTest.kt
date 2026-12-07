@@ -94,7 +94,7 @@ class ServiceTest {
         val files = readyFiles(directory)
         BridgeService(files, { _, _ -> FakeLink() }, startSupervisor = false).use {
             it.connect(); it.supervise()
-            it.update(it.settings.copy(toDiscordVolume = 25)); assertEquals(25, files.load().toDiscordVolume)
+            it.update(it.settings.copy(toDiscordVolume = 25, speakerNames = false)); assertEquals(25, files.load().toDiscordVolume); assertFalse(files.load().speakerNames)
             assertFailsWith<IllegalStateException> { it.update(it.settings.copy(tsPort = 9999)) }
             assertFailsWith<IllegalStateException> { it.updateSecrets("new", null, null) }
             it.disconnect(); it.updateSecrets("new", "password", "channel")

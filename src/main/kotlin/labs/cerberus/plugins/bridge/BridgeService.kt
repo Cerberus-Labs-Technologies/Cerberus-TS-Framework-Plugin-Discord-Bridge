@@ -9,6 +9,7 @@ interface BridgeLink : AutoCloseable {
     val healthy: Boolean
     val terminalFailure: Boolean get() = false
     fun counters(): AudioCounters? = null
+    fun warnings(): List<String> = emptyList()
 }
 
 class LiveBridgeLink(private val provider: VoiceProvider, private val settings: BridgeSettings,
@@ -18,6 +19,7 @@ class LiveBridgeLink(private val provider: VoiceProvider, private val settings: 
     @Volatile private var ts: labs.cerberus.ts.voice.VoiceConnection? = null
     @Volatile private var discord: JdaDiscordPort? = null
     @Volatile private var relay: AudioRelay? = null
+    @Volatile private var speakers: SpeakerDisplay? = null
     private fun <T : AutoCloseable> own(item: T): T = synchronized(this) {
         if (closed) { item.close(); throw InterruptedException() }
         resources += item; item
@@ -31,19 +33,22 @@ class LiveBridgeLink(private val provider: VoiceProvider, private val settings: 
             files.directory.resolve("identity.ini").toString(), settings.nickname, files.secret(Secret.TS_SERVER))).also { ts = it }
         t.move(settings.tsChannelId, files.secret(Secret.TS_CHANNEL))
         val r = own(AudioRelay(t, d, volumes)).also { relay = it }
-        r.start()
+        val display = own(SpeakerDisplay(t, d, volumes, r.tsActivity, r.discordActivity)).also { speakers = it }
+        r.start(); display.start()
     }
     override val healthy get() = ts?.isConnected == true && discord?.connected == true && relay?.healthy == true
     override val terminalFailure get() = discord?.terminalFailure == true
     override fun counters() = relay?.counters()
+    override fun warnings() = speakers?.warnings().orEmpty()
     override fun close() {
         val owned = synchronized(this) { if (closed) return; closed = true; resources.asReversed().toList().also { resources.clear() } }
+        runCatching { relay?.close() }
         owned.forEach { runCatching { it.close() } }
     }
 }
 
 data class BridgeStatus(val state: String, val desired: Boolean, val error: String?, val retryInSeconds: Long,
-    val counters: AudioCounters?)
+    val counters: AudioCounters?, val warnings: List<String> = emptyList())
 
 /** Serial supervisor; each connection attempt is published before opening so Stop can cancel it. */
 class BridgeService(val files: BridgeFiles, private val factory: (BridgeSettings, () -> BridgeSettings) -> BridgeLink,
@@ -88,7 +93,7 @@ class BridgeService(val files: BridgeFiles, private val factory: (BridgeSettings
         old?.close(); return status()
     }
     @Synchronized fun status() = BridgeStatus(state, desired, error,
-        if (state == "RETRYING") ((nextAttempt - clock()).coerceAtLeast(0) + 999_999_999) / 1_000_000_000 else 0, active?.counters())
+        if (state == "RETRYING") ((nextAttempt - clock()).coerceAtLeast(0) + 999_999_999) / 1_000_000_000 else 0, active?.counters(), active?.warnings().orEmpty())
     fun supervise() {
         if (!busy.compareAndSet(false, true)) return
         try {

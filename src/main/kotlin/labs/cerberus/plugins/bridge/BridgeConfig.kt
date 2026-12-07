@@ -8,7 +8,7 @@ data class BridgeSettings(
     val guildId: String = "", val discordChannelId: String = "",
     val tsHost: String = "localhost", val tsPort: Int = 9987, val tsChannelId: Int = 0,
     val nickname: String = "Discord Bridge", val toDiscordVolume: Int = 100,
-    val toTeamSpeakVolume: Int = 100, val autoConnect: Boolean = false
+    val toTeamSpeakVolume: Int = 100, val autoConnect: Boolean = false, val speakerNames: Boolean = true
 ) {
     fun validate(complete: Boolean = false): BridgeSettings {
         require(listOf(guildId, discordChannelId).all { it.isEmpty() && !complete || it.matches(Regex("[1-9][0-9]{16,19}")) }) { "Discord-IDs müssen gültige numerische IDs sein." }
@@ -36,7 +36,7 @@ class BridgeFiles(val directory: Path) {
         fun number(k: String, default: Int) = text(k, default.toString()).toIntOrNull() ?: error("Ungültige gespeicherte Bridge-Konfiguration.")
         return BridgeSettings(text("guildId", ""), text("discordChannelId", ""), text("tsHost", "localhost"),
             number("tsPort", 9987), number("tsChannelId", 0), text("nickname", "Discord Bridge"),
-            number("toDiscordVolume", 100), number("toTeamSpeakVolume", 100), text("autoConnect", "false").toBooleanStrict()).validate()
+            number("toDiscordVolume", 100), number("toTeamSpeakVolume", 100), text("autoConnect", "false").toBooleanStrict(), text("speakerNames", "true").toBooleanStrict()).validate()
     }
     @Synchronized fun save(settings: BridgeSettings) {
         settings.validate()
@@ -44,7 +44,7 @@ class BridgeFiles(val directory: Path) {
             put("guildId", settings.guildId); put("discordChannelId", settings.discordChannelId)
             put("tsHost", settings.tsHost); put("tsPort", settings.tsPort.toString()); put("tsChannelId", settings.tsChannelId.toString())
             put("nickname", settings.nickname); put("toDiscordVolume", settings.toDiscordVolume.toString())
-            put("toTeamSpeakVolume", settings.toTeamSpeakVolume.toString()); put("autoConnect", settings.autoConnect.toString())
+            put("toTeamSpeakVolume", settings.toTeamSpeakVolume.toString()); put("autoConnect", settings.autoConnect.toString()); put("speakerNames", settings.speakerNames.toString())
         }
         val bytes = java.io.ByteArrayOutputStream().also { p.store(it, "Cerberus Discord Bridge - no secrets") }.toByteArray()
         write("bridge.properties", bytes)

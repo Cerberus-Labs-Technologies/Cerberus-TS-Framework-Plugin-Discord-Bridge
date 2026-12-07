@@ -9,6 +9,9 @@ interface DiscordPort : AutoCloseable {
     val selfId: Long
     val connected: Boolean
     val terminalFailure: Boolean get() = false
+    val canDisplaySpeakers: Boolean get() = false
+    fun speakerName(id: Long): String = "#$id"
+    fun displaySpeakers(label: String?): CompletionStage<*> = CompletableFuture.failedFuture<Void>(UnsupportedOperationException())
     fun receive(listener: (Long, ByteArray, Int) -> Unit)
     fun sender(available: () -> ByteBuffer?)
 }
@@ -18,8 +21,10 @@ data class AudioCounters(val teamSpeakReceived: Long, val discordReceived: Long,
 
 /** Separate capture paths: sent packets can never be fed directly into the opposite input. */
 class AudioRelay(private val ts: VoiceConnection, private val discord: DiscordPort, private val volumes: () -> BridgeSettings) : AutoCloseable {
-    private val tsMix = AudioMixer(ts.clientId.toLong())
-    private val discordMix = AudioMixer(discord.selfId)
+    val tsActivity = SpeakerActivity()
+    val discordActivity = SpeakerActivity()
+    private val tsMix = AudioMixer(ts.clientId.toLong(), heard = tsActivity::heard)
+    private val discordMix = AudioMixer(discord.selfId, heard = discordActivity::heard)
     private val tsEncoder = BridgeEncoder()
     private val discordEncoder = BridgeEncoder()
     private data class Outgoing(val packet: ByteArray, val time: Long)
@@ -51,7 +56,7 @@ class AudioRelay(private val ts: VoiceConnection, private val discord: DiscordPo
     }
     /** Public for deterministic integration tests using the real codecs and fake transport endpoints. */
     @Synchronized fun tick() {
-        if (closed.get() || !discord.connected || !ts.isConnected) { output.clear(); tsMix.clear(); discordMix.clear(); return }
+        if (closed.get() || !discord.connected || !ts.isConnected) { output.clear(); tsMix.clear(); discordMix.clear(); tsActivity.clear(); discordActivity.clear(); return }
         val settings = volumes()
         tsMix.mix(settings.toDiscordVolume)?.let {
             val next = Outgoing(discordEncoder.encode(it), System.nanoTime())
@@ -70,6 +75,7 @@ class AudioRelay(private val ts: VoiceConnection, private val discord: DiscordPo
         if (!closed.compareAndSet(false, true)) return
         subscription.close(); worker.shutdownNow()
         synchronized(this) { output.clear(); tsMix.clear(); discordMix.clear() }
+        tsActivity.clear(); discordActivity.clear()
         ts.clearAudio()
     }
 }

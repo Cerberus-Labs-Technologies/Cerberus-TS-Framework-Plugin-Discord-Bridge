@@ -82,6 +82,11 @@ tasks.jar {
 
 tasks.test {
     useJUnitPlatform()
+    // Optional integration run against an independently built current Framework JAR.
+    providers.gradleProperty("speakerTestFramework").orNull?.let {
+        classpath = files(it) + classpath
+        systemProperty("speaker.api.required", "true")
+    }
     dependsOn(tasks.jar)
     systemProperty("plugin.jar", tasks.jar.flatMap { it.archiveFile }.get().asFile.absolutePath)
     systemProperty("plugin.name", pluginName)

@@ -7,6 +7,7 @@ export async function mount(root, api) {
       <p>Teilnehmer beider Sprachkanäle live miteinander verbinden.</p></header>
       <div class="bridge-state"><strong data-state role="status">Status wird geladen …</strong><span data-detail></span></div>
       <p class="bridge-message" data-message role="alert"></p>
+      <p data-warnings role="status"></p>
       <form data-settings>
         <fieldset><legend>Discord</legend><div class="bridge-grid">
           <label>Server-ID (Guild)<input name="guildId" inputmode="numeric" autocomplete="off" required></label>
@@ -23,6 +24,8 @@ export async function mount(root, api) {
           <label>TeamSpeak → Discord <output data-discord-volume></output><input name="toDiscordVolume" type="range" min="0" max="200" step="5"></label>
           <label>Discord → TeamSpeak <output data-ts-volume></output><input name="toTeamSpeakVolume" type="range" min="0" max="200" step="5"></label>
         </div><p>0 % schaltet die jeweilige Richtung stumm. Die Lautstärke lässt sich während des Betriebs speichern.</p></fieldset>
+        <label class="bridge-check"><input name="speakerNames" type="checkbox"> Sprecher im Botnamen des jeweils anderen Sprachkanals anzeigen</label>
+        <p>Zum Beispiel „TS: Kelvin“ in Discord und „Discord: Alex“ in TeamSpeak. Bei gleichzeitig Sprechenden werden Namen zusammengefasst. Namenswechsel können einige Sekunden verzögert erscheinen. Discord benötigt „Nickname ändern“.</p>
         <label class="bridge-check"><input name="autoConnect" type="checkbox"> Nach dem Aktivieren des Plugins automatisch verbinden</label>
         <button type="submit">Einstellungen speichern</button>
       </form>
@@ -80,6 +83,13 @@ export async function mount(root, api) {
     if (disposed) return;
     root.querySelector('[data-state]').textContent = labels[data.state] || data.state;
     root.querySelector('[data-detail]').textContent = (errors[data.error] || data.error || '') + (data.retryInSeconds ? ` Neuer Versuch in ${data.retryInSeconds} s.` : '');
+    const warningLabels = {
+      FRAMEWORK_SPEAKER_NAMES_UNAVAILABLE: 'Für TeamSpeak-Sprechernamen und die Anzeige im TS-Botnamen das Framework mit Sprecher-API aktualisieren.',
+      DISCORD_NICKNAME_PERMISSION_MISSING: 'Für die Sprecheranzeige in Discord fehlt dem Bot „Nickname ändern“.',
+      TS_NICKNAME_UPDATE_FAILED: 'TeamSpeak hat den Namenswechsel abgelehnt. Botrechte und Flood-Limits prüfen.',
+      DISCORD_NICKNAME_UPDATE_FAILED: 'Discord-Namenswechsel fehlgeschlagen. Rechte prüfen; neuer Versuch folgt.'
+    };
+    root.querySelector('[data-warnings]').textContent = (data.warnings || []).map(code => warningLabels[code] || code).join(' ');
     root.querySelector('[data-connect]').disabled = data.desired;
     root.querySelector('[data-disconnect]').disabled = !data.desired;
     for (const key of ['guildId', 'discordChannelId', 'tsHost', 'tsPort', 'tsChannelId', 'nickname']) form.elements[key].disabled = data.desired;

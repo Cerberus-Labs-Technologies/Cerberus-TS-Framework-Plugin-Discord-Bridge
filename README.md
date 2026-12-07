@@ -6,13 +6,13 @@ Ein Cerberus-Plugin mit einem Discord-Bot und einem **separaten echten TeamSpeak
 
 ## Bauen und installieren
 
-Voraussetzungen: JDK 21, Netzwerk für den ersten Gradle-Build, aktuelles [Cerberus TS Framework](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework) mit `ts3j`-Voice-Provider und Webinterface. Die Compile-only-API ist unveränderlich auf `2.0.0-6be3006` festgelegt. Die verwendeten Methoden sind auch am geprüften Framework-Commit `fe7a50c72dbf287b692913acd5f23211cc4da53e` vorhanden. Keine Framework-Änderung erforderlich.
+Voraussetzungen: JDK 21, Netzwerk für den ersten Gradle-Build, aktuelles [Cerberus TS Framework](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework) mit `ts3j`-Voice-Provider und Webinterface. Die Compile-only-API ist unveränderlich auf `2.0.0-6be3006` festgelegt. Die verwendeten Methoden sind auch am geprüften Framework-Commit `fe7a50c72dbf287b692913acd5f23211cc4da53e` vorhanden. Audio bleibt mit dieser API kompatibel. Für die Sprecheranzeige in beiden Kanälen ist zusätzlich die unten beschriebene Framework-Erweiterung erforderlich.
 
 ```sh
 ./gradlew clean build verifyIdeSources --console=plain --no-daemon
 ```
 
-Windows: `gradlew.bat` verwenden. Ergebnis: `build/libs/discord-bridge-1.0.0.jar`.
+Windows: `gradlew.bat` verwenden. Ergebnis: `build/libs/discord-bridge-1.1.0.jar`.
 
 Die JAR enthält JDA, DAVE und deren private Laufzeitabhängigkeiten. Framework, Kotlin, Jackson, SLF4J und Concentus stellt Cerberus bereit. Unterstützte mitgelieferte DAVE-Natives: Linux glibc x86_64/aarch64, macOS Universal, Windows x86_64. Lokal geprüft wurde macOS arm64; die anderen Plattformen müssen auf dem jeweiligen Zielsystem geprüft werden. Linux x86_64 benötigt mindestens glibc 2.28, Linux aarch64 glibc 2.35. Alpine/musl wird von diesem Paket nicht unterstützt. Kein FFmpeg, Lavalink oder Node.js für den Plugin-Betrieb nötig.
 
@@ -21,7 +21,7 @@ Im Framework-Webinterface **Plugins → Plugin hinzufügen** öffnen, JAR hochla
 ## Discord-App und IDs
 
 1. Im [Discord Developer Portal](https://discord.com/developers/applications) eine Application erstellen und unter **Bot** einen Bot anlegen bzw. **Reset Token** verwenden. Der angezeigte **Bot-Token** ist das benötigte Secret; weder Client Secret noch Public Key verwenden.
-2. Unter **OAuth2 → URL Generator** den Scope `bot` und die Rechte **View Channels**, **Connect**, **Speak** auswählen. Das entspricht dem Permissions-Wert `3146752`. Den erzeugten Link selbst öffnen und den Bot dem gewünschten Server hinzufügen. Keine Administratorrechte nötig.
+2. Unter **OAuth2 → URL Generator** den Scope `bot` und die Rechte **View Channels**, **Connect**, **Speak**, für die Sprecheranzeige zusätzlich **Change Nickname** (Nickname ändern) auswählen. Das entspricht dem Permissions-Wert `70255616` einschließlich Sprecheranzeige (nur Audio: `3146752`). Den erzeugten Link selbst öffnen und den Bot dem gewünschten Server hinzufügen. Keine Administratorrechte nötig.
 3. In den Channel-Overrides sicherstellen, dass der Bot diese drei Rechte auch im Zielchannel hat. Der Channel muss Platz haben und ein normaler Sprachkanal sein; Stage-Kanäle sind nicht unterstützt. Keine privilegierten Intents und kein Message Content Intent nötig; der Code verwendet `GUILD_VOICE_STATES` und sendet keine Chatnachrichten.
 4. In Discord **Einstellungen → Erweitert → Entwicklermodus** aktivieren; je nach Client steht der Punkt unter „Entwickler“. Rechtsklick auf das Serversymbol → **Server-ID kopieren**: das ist `guildId`. Rechtsklick auf den **Sprachkanal** → **Kanal-ID kopieren**: das ist `discordChannelId`. Die Application-ID ist keine Guild-ID.
 5. Beide IDs in der Plugin-Seite eintragen. Den Token über eine der unten beschriebenen sicheren Möglichkeiten setzen.
@@ -40,13 +40,32 @@ Discord erfordert seit März 2026 DAVE für normale Voice-Calls. Eine alte Voice
 
 Der aktuelle `Ts3jVoiceProvider` nutzt den normalen UDP-Client samt TS5/TS6-Lizenz-Handshake und dessen AEAD-Erweiterung. Er liefert `OPUS_VOICE`/`OPUS_MUSIC` über `onOpus` und sendet 20-ms-Stereo-Opus über `sendOpus`. Der öffentliche Voice-Provider am geprüften Framework-HEAD und die lokale Implementierung sind identisch. Dies ist eine Prüfung des Codes und ersetzt keinen Test gegen die konkrete TS3-/TS6-Serverversion.
 
+## Sprecher direkt in den Sprachkanälen sehen
+
+Ab Plugin **1.1.0** ist `speakerNames=true` standardmäßig aktiviert; im Webinterface lässt sich die Anzeige während der Verbindung abschalten.
+
+- In **TeamSpeak** wechselt der eigene Brückenclient beispielsweise zu **Discord: Alex**.
+- In **Discord** wechselt der Server-Nickname des eigenen Bots beispielsweise zu **TS: Kelvin**.
+- Zwei gleichzeitige Sprecher erscheinen als `TS: Alex / Kelvin`, weitere als `+N`. Lange Namen werden innerhalb der jeweiligen Nickname-Grenze gekürzt. Fehlende sichtbare Namen erscheinen als `#Client-ID`.
+- Die normale Voice-Markierung gehört weiterhin zur einen Botverbindung je Seite. Es entstehen keine einzelnen Discord-/TS-Teilnehmer pro entferntem Sprecher. Echte individuelle grüne Ringe erfordern zusätzliche Client-/Bot-Identitäten und sind hier nicht enthalten.
+
+Discord benötigt **Nickname ändern / Change Nickname** auf der Botrolle. **Nicknames verwalten / Manage Nicknames** und Administratorrechte müssen dafür nicht vergeben werden. Dieses Recht ist ein Serverrecht, zusätzlich zu den bisherigen drei Voice-Kanalrechten. Der ursprüngliche Server-Nickname wird vor der Verbindung gemerkt und bei Ruhe, Abschalten bzw. Trennen nach Möglichkeit zurückgesetzt. In TeamSpeak wird der konfigurierte Bot-Nickname wiederhergestellt; der TS-Server muss eigene Namensänderungen erlauben.
+
+Für die beiden TeamSpeak-Funktionen benötigt das Framework die optionale öffentliche Voice-API `supportsSpeakerNames`, `participantNames()` und `setNickname()`. Die [Framework-Erweiterung](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework/commit/137d69f679eef32210c3001c1bf1c8424d4cffbd) ergänzt sie im TS3J-Provider. Ein älterer Framework-Build funktioniert weiter für Audio; das Webinterface meldet dann `FRAMEWORK_SPEAKER_NAMES_UNAVAILABLE`. In diesem Fall fehlt der TS-Namenswechsel und Discord kann TS-Sprecher nur per ID anzeigen. Plugin-Upload allein aktualisiert das Framework nicht. Das Framework-Update einschließlich eines nötigen Neustarts muss separat in einem passenden Wartungsfenster installiert werden.
+
+Die Erkennung nutzt die Energie tatsächlich dekodierter und weitergeleiteter Opus-Frames. Stille, eigene Pakete, ungültige/veraltete Frames und Richtungen mit 0 % Gain aktivieren keine neuen Sprecher. Nach etwa 1,5 Sekunden ohne hörbares Audio verfällt die Aktivität. Kleine Sprechpausen lassen die Anzeige dadurch ruhig.
+
+Die Namensausgabe arbeitet unabhängig vom Audiotakt: lokale Zusammenfassung höchstens alle zwei Sekunden in TS bzw. fünf Sekunden in Discord, maximal ein laufender Namensauftrag je Ziel. JDA beachtet zusätzlich die vom Discord-Server gelieferten Rate-Limits; das ist keine Zusicherung dieser Änderungsrate. Nicht rechtzeitig ausführbare Discord-Aufträge verfallen nach drei Sekunden, statt später einen alten Sprecher anzuzeigen. Bei Fehlern wartet die Anzeige 30 Sekunden vor einem neuen Versuch. Die Anzeige kann dadurch einige Sekunden oder bei Limits länger verzögert sein. Audio läuft bei Namensfehlern weiter; Warnungen im Webinterface nennen fehlende Rechte bzw. abgelehnte Updates. Die Wiederherstellung beim Trennen wartet höchstens zwei Sekunden und bleibt bei Server-/Netzwerkfehlern best effort.
+
+Sprechernamen werden nur im Arbeitsspeicher verarbeitet und auf dem jeweils anderen Server als Bot-Nickname sichtbar. Audio und Sprecherverläufe werden nicht aufgezeichnet.
+
 ## Konfiguration und Secrets
 
 Alle Dateien liegen relativ zum Framework-Arbeitsverzeichnis in:
 
 ```text
 data/plugins/discord-bridge/
-├── bridge.properties          # Ziele, Nickname, Lautstärken, autoConnect
+├── bridge.properties          # Ziele, Nickname, Lautstärken, autoConnect, speakerNames
 ├── discord-token.txt          # nur Bot-Token
 ├── ts-server-password.txt     # optional
 ├── ts-channel-password.txt    # optional
@@ -86,7 +105,7 @@ Alle Pfade unter `/api/plugins/discord-bridge`; die vorhandenen Framework-Bearer
 
 | Methode | Pfad | Inhalt |
 | --- | --- | --- |
-| GET | `/status` | Zustand, letzter stabiler Fehlercode, Retry-Zeit, Audiozähler |
+| GET | `/status` | Zustand, letzter stabiler Fehlercode, Retry-Zeit, Audiozähler, Warncodes |
 | GET | `/settings` | Konfiguration plus Secret-vorhanden-Booleans |
 | PUT | `/settings` | `BridgeSettings` als JSON; Ziele nur getrennt änderbar |
 | GET | `/channels` | Channel-ID/Name des Framework-TS-Servers, falls Query verbunden |

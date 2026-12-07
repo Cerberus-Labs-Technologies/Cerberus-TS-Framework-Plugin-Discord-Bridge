@@ -4,7 +4,7 @@ Stand: 7. Dezember 2026. Plattform: macOS arm64, JDK 21, Kotlin 2.4.21, Gradle 9
 
 ## Ergebnis
 
-**22 automatisierte Tests bestanden, keine Fehler, keine übersprungenen Tests im lokalen Lauf.** Vollständiger Build einschließlich `verifyIdeSources` bestanden. Für neue Abhängigkeiten wurden SHA-256-Prüfsummen und Gradle-Abhängigkeitslocks gespeichert; der abschließende Build erfolgt mit normaler strikter Verifikation.
+**30 automatisierte Tests bestanden, keine Fehler, keine übersprungenen Tests im lokalen Lauf.** Vollständiger Build einschließlich `verifyIdeSources` bestanden. Für neue Abhängigkeiten wurden SHA-256-Prüfsummen und Gradle-Abhängigkeitslocks gespeichert; der abschließende Build erfolgt mit normaler strikter Verifikation.
 
 ```sh
 ./gradlew clean build verifyIdeSources --console=plain --no-daemon
@@ -16,13 +16,30 @@ Die GitHub-Workflowdatei führt denselben Build unter Linux und Windows aus. Die
 
 Der erste [CI-Lauf nach der Implementierung](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework-Plugin-Discord-Bridge/actions/runs/47798949222) scheiterte auf Linux und Windows vor der Kompilierung an einem fehlenden Prüfeintrag für `jackson-base-2.23.0.pom`. Ein vollständig separater lokaler Gradle-Cache deckte außerdem `hibernate-platform-7.4.17.Final.pom` und `junit-bom-5.13.4.module` auf. Die drei Dateien wurden erneut direkt von Maven Central geladen, jeweils gegen die dort veröffentlichte SHA-256-Datei und die heruntergeladene Gradle-Datei geprüft und gezielt in `verification-metadata.xml` ergänzt. Keine Versionen oder Sicherheitsprüfungen wurden geändert.
 
-Anschließend bestand der vollständige Build einschließlich aller 22 Tests und 62 IDE-Quellartefakte mit einem zweiten, zuvor vollständig leeren Gradle-Cache und strikter Verifikation. Ein erfolgreicher Lauf mit bereits gefülltem Cache genügt für diese Prüfung nicht. Für die Wiederholung einen bislang unbenutzten absoluten Pfad angeben:
+Anschließend bestand der vollständige Build einschließlich aller damals 22 Tests und 62 IDE-Quellartefakte mit einem zweiten, zuvor vollständig leeren Gradle-Cache und strikter Verifikation. Ein erfolgreicher Lauf mit bereits gefülltem Cache genügt für diese Prüfung nicht. Für die Wiederholung einen bislang unbenutzten absoluten Pfad angeben:
 
 ```sh
 ./gradlew --gradle-user-home /pfad/zu/neuem/gradle-cache --project-cache-dir /pfad/zu/neuem/projekt-cache clean build verifyIdeSources --no-daemon --no-watch-fs --console=plain
 ```
 
 Die drei Metadaten-Dateien ändern die ausgelieferte Plugin-JAR nicht. Echte Discord-/TeamSpeak-Verbindungen bleiben von den Offline-/CI-Prüfungen getrennt.
+
+## Sprecheranzeige 1.1.0
+
+- Acht zusätzliche Sprecher-Tests: echte Opus-Erkennung versus Stille/ungültige/eigene/veraltete/stumme Frames; getrennte Aktivität für beide Relaisrichtungen, Ablauf und begrenzter Speicher; Unicode-Kürzung und mehrere Sprecher; langsame Namensrequests ohne wachsende Queue; lokale Drosselung und Fehler-Backoff; Wiederherstellung nach laufendem Request; optionale öffentliche Framework-API und asynchroner TS-Worker; explizite Warnungen bei altem Framework und fehlendem Discord-Recht.
+- Alle 30 Plugin-Tests mit der bisherigen gepinnten Compile-/Test-API bestanden. Der Test für die neue echte Framework-Schnittstelle prüft in diesem Lauf ausdrücklich deren Abwesenheit; er behauptet damit keine Integration.
+- Zusätzlicher vollständiger Plugin-Testlauf mit `-PspeakerTestFramework=/absoluter/pfad/cerberus-ts-2.0.0-SNAPSHOT.jar` gegen den neu gebauten Framework-JAR: alle 30 bestanden. Dabei erzeugt ein Proxy der echten neuen `VoiceConnection`-Schnittstelle die Namen; der produktive `SpeakerDisplay` liefert `Discord: Alex` an den TS-Namenssetter und `TS: Kelvin` an den Discord-Port. Anschließend beide Idle-Namen wiederhergestellt. Transporte bleiben simuliert.
+- Separate Framework-Erweiterung: drei neue Tests für sichtbare Client-Namen bei Join/Update/Leave/ID-Wiederverwendung, begrenzten Cache und ausschließlich eigene validierte `clientupdate`-Kommandos. Vollständiger Framework-Build samt Weboberfläche und Beispielen erfolgreich: 220 JVM-Tests bestanden, ein ausdrücklich freizugebender Live-Audiotest übersprungen; 15 Server-Setup-Plugin-Tests bestanden; 19 Video-Worker-Tests bestanden, ein optionaler echter yt-dlp-Metadatentest übersprungen. Distribution-Smokecheck mit lokalem Query-Testserver bestanden.
+- Browser-Fixture: neuer Sprecher-Schalter standardmäßig aktiv; Abschalten, Speichern, Reload und erneut Aktivieren erfolgreich. Dies prüft die Einstellung und keine echten Discord-/TS-Namensänderungen.
+- Kein Framework- oder Plugin-Update auf dem Produktivsystem, kein Neustart und keine echten Voice-Verbindungen. Die Framework-Änderung entstand in einem eigenen Checkout; der ursprüngliche lokale Checkout blieb unverändert.
+
+Reproduktion des kombinierten Tests nach einem vollständigen Framework-Build:
+
+```sh
+./gradlew test -PspeakerTestFramework=/absoluter/pfad/cerberus-ts-2.0.0-SNAPSHOT.jar --console=plain --no-daemon --no-watch-fs
+```
+
+Live noch prüfen: lesbare Namen beider Seiten, echte Nickname-Berechtigungen, schnelle Wechsel und gleichzeitige Sprecher, Rate-Limits, Rückkehr zum normalen Namen, Nickname-Recht während des Betriebs entziehen. Die Anzeige ist kein Ersatz für die native Einzelsprecher-Markierung.
 
 ## Automatisiert geprüft
 

@@ -1,6 +1,6 @@
 {
   "date": "2026-12-07",
-  "offlineTests": 22,
+  "offlineTests": 30,
   "offlineFailures": 0,
   "browser": {
     "transport": "fake",
@@ -12,15 +12,32 @@
   "discordLive": "not-run-missing-credentials-targets-and-authorization",
   "teamspeakLive": "not-run",
   "pelicanDeployment": "not-run",
-  "frameworkModified": false,
+  "frameworkModified": true,
   "dependencyVerification": {
     "mode": "strict",
-    "coldCacheBuild": "passed",
+    "coldCacheBuild": "passed-for-1.0.0-dependency-set-unchanged",
     "verifiedMissingMetadata": [
       "com.fasterxml.jackson:jackson-base:2.23.0:pom",
       "org.hibernate.orm:hibernate-platform:7.4.17.Final:pom",
       "org.junit:junit-bom:5.13.4:module"
     ],
     "checksumSource": "Maven Central published SHA-256"
+  },
+  "speakerDisplay": {
+    "channelLabels": "offline-passed-both-directions",
+    "updatedFrameworkIntegration": "30-tests-passed",
+    "live": "not-run",
+    "browserSettingsPersistence": "passed",
+    "frameworkJvm": {
+      "passed": 220,
+      "skippedLive": 1
+    },
+    "frameworkExampleTests": 15,
+    "frameworkVideo": {
+      "passed": 19,
+      "skippedOptionalYtdlp": 1
+    },
+    "distributionSmoke": "passed",
+    "productionUpdated": false
   }
 }
