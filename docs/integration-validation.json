@@ -1,0 +1,57 @@
+{
+  "mode": "isolated-framework-fixture",
+  "frameworkCommit": "6be3006",
+  "checks": [
+    {
+      "name": "Built template JAR uploads and activates without restarting",
+      "passed": true
+    },
+    {
+      "name": "Plugin status API requires a token and supports read-only access",
+      "passed": true
+    },
+    {
+      "name": "Plugin web page renders real API data",
+      "passed": true
+    },
+    {
+      "name": "Plugin page fits 1440px",
+      "passed": true
+    },
+    {
+      "name": "Plugin page fits 768px",
+      "passed": true
+    },
+    {
+      "name": "Plugin page fits 390px",
+      "passed": true
+    },
+    {
+      "name": "Plugin page fits 320px",
+      "passed": true
+    },
+    {
+      "name": "Reloaded operator configuration is exposed immediately",
+      "passed": true
+    },
+    {
+      "name": "Disabling unregisters routes and navigation",
+      "passed": true
+    },
+    {
+      "name": "Reactivation preserves operator configuration and restores web page",
+      "passed": true
+    },
+    {
+      "name": "Deletion unloads template JAR and retains plugin data",
+      "passed": true
+    }
+  ],
+  "browserErrors": [],
+  "eventListenerProbe": {
+    "event": "ClientJoinEvent",
+    "source": "published explicitly by isolated harness; native wire mapping covered by framework tests",
+    "loadedTemplateListenerInvoked": true,
+    "removedAfterPluginDeletion": true
+  }
+}

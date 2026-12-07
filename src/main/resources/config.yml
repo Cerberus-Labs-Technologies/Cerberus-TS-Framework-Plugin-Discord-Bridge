@@ -1,0 +1,6 @@
+# {name} is replaced by the optional argument or the command sender's name.
+greeting: 'Hallo {name}!'
+
+# Optional scheduler example: log a heartbeat every 30 seconds.
+heartbeat:
+  enabled: false

@@ -1,0 +1,16 @@
+name: "${pluginName}"
+version: "${pluginVersion}"
+main: "${pluginMainClass}"
+api-version: '2.0'
+author: Cerberus Labs
+description: Kotlin-Plugin-Template für Cerberus TS
+commands:
+  example:
+    description: Sendet eine konfigurierbare Begrüßung
+    usage: '<command> [Name]'
+    aliases: [ex]
+  example-reload:
+    description: Lädt die Plugin-Konfiguration neu
+    usage: '<command>'
+    permission: exampleplugin.reload
+    permission-message: 'Dir fehlt die Berechtigung exampleplugin.reload.'

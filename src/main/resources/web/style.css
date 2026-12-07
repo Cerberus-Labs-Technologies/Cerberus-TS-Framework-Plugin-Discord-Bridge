@@ -1,0 +1,7 @@
+[data-plugin-page] .example-status { border: 1px solid #dfe3eb; border-radius: 12px; padding: 24px; background: var(--background, white); }
+[data-plugin-page] .example-status h2 { font-size: 22px; font-weight: 600; }
+[data-plugin-page] .example-status p { margin-top: 16px; line-height: 1.6; }
+[data-plugin-page] .example-status dl { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; margin: 24px 0; }
+[data-plugin-page] .example-status dt { font-weight: 600; }
+[data-plugin-page] .example-status dd { margin: 0; overflow-wrap: anywhere; }
+@media(max-width: 480px) { [data-plugin-page] .example-status { padding: 18px; } [data-plugin-page] .example-status dl { grid-template-columns: 1fr; gap: 6px; } [data-plugin-page] .example-status dd { margin-bottom: 12px; } }
