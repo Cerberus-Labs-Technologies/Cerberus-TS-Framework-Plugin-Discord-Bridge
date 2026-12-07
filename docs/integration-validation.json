@@ -2,10 +2,25 @@
   "date": "2026-12-07",
   "offlineTests": 22,
   "offlineFailures": 0,
-  "browser": {"transport": "fake", "api": "real-loopback", "desktop": "passed", "mobile390px": "passed"},
+  "browser": {
+    "transport": "fake",
+    "api": "real-loopback",
+    "desktop": "passed",
+    "mobile390px": "passed"
+  },
   "daveNative": "macOS-arm64-load-session-keypackage-passed",
   "discordLive": "not-run-missing-credentials-targets-and-authorization",
   "teamspeakLive": "not-run",
   "pelicanDeployment": "not-run",
-  "frameworkModified": false
+  "frameworkModified": false,
+  "dependencyVerification": {
+    "mode": "strict",
+    "coldCacheBuild": "passed",
+    "verifiedMissingMetadata": [
+      "com.fasterxml.jackson:jackson-base:2.23.0:pom",
+      "org.hibernate.orm:hibernate-platform:7.4.17.Final:pom",
+      "org.junit:junit-bom:5.13.4:module"
+    ],
+    "checksumSource": "Maven Central published SHA-256"
+  }
 }

@@ -10,7 +10,19 @@ Stand: 7. Dezember 2026. Plattform: macOS arm64, JDK 21, Kotlin 2.4.21, Gradle 9
 ./gradlew clean build verifyIdeSources --console=plain --no-daemon
 ```
 
-Die GitHub-Workflowdatei führt denselben Build unter Linux und Windows aus. In dieser Arbeit wurde kein GitHub-Actions-Lauf ausgelöst; Linux/Windows sind dadurch noch nicht validiert.
+Die GitHub-Workflowdatei führt denselben Build unter Linux und Windows aus. Die Ergebnisse pro Commit stehen unter [GitHub Actions](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework-Plugin-Discord-Bridge/actions/workflows/build.yml).
+
+### Korrektur der CI-Abhängigkeitsprüfung
+
+Der erste [CI-Lauf nach der Implementierung](https://github.com/Cerberus-Labs-Technologies/Cerberus-TS-Framework-Plugin-Discord-Bridge/actions/runs/47798949222) scheiterte auf Linux und Windows vor der Kompilierung an einem fehlenden Prüfeintrag für `jackson-base-2.23.0.pom`. Ein vollständig separater lokaler Gradle-Cache deckte außerdem `hibernate-platform-7.4.17.Final.pom` und `junit-bom-5.13.4.module` auf. Die drei Dateien wurden erneut direkt von Maven Central geladen, jeweils gegen die dort veröffentlichte SHA-256-Datei und die heruntergeladene Gradle-Datei geprüft und gezielt in `verification-metadata.xml` ergänzt. Keine Versionen oder Sicherheitsprüfungen wurden geändert.
+
+Anschließend bestand der vollständige Build einschließlich aller 22 Tests und 62 IDE-Quellartefakte mit einem zweiten, zuvor vollständig leeren Gradle-Cache und strikter Verifikation. Ein erfolgreicher Lauf mit bereits gefülltem Cache genügt für diese Prüfung nicht. Für die Wiederholung einen bislang unbenutzten absoluten Pfad angeben:
+
+```sh
+./gradlew --gradle-user-home /pfad/zu/neuem/gradle-cache --project-cache-dir /pfad/zu/neuem/projekt-cache clean build verifyIdeSources --no-daemon --no-watch-fs --console=plain
+```
+
+Die drei Metadaten-Dateien ändern die ausgelieferte Plugin-JAR nicht. Echte Discord-/TeamSpeak-Verbindungen bleiben von den Offline-/CI-Prüfungen getrennt.
 
 ## Automatisiert geprüft
 
