@@ -56,7 +56,7 @@ dependencies {
     testImplementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
     testImplementation("org.yaml:snakeyaml:2.7")
     testRuntimeOnly("org.slf4j:slf4j-simple:2.0.17")
-    testRuntimeOnly("io.github.classgraph:classgraph:5.0.0")
+    testRuntimeOnly("io.github.classgraph:classgraph:6.0.3")
     testRuntimeOnly("org.hibernate.orm:hibernate-core:7.4.17.Final")
     testImplementation(kotlin("test-junit5"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.14.1")
